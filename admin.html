@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abdel Admin | Advanced Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+        
+        const supabaseUrl = 'https://akqjunkcatkuzfohiwhw.supabase.co';
+        const supabaseKey = 'sb_publishable_848uNn193DiZtRe2d4K4OQ_DssRZo0U';
+        const supabase = createClient(supabaseUrl, supabaseKey);
+
+        const MASTER_KEY = "ABDEL_2026_PRO";
+
+        window.checkMasterKey = () => {
+            const key = document.getElementById('master-key').value;
+            if(key === MASTER_KEY) {
+                document.getElementById('auth-step-1').classList.add('hidden');
+                document.getElementById('auth-step-2').classList.remove('hidden');
+            } else alert("Invalid Master Key");
+        }
+
+        window.loginSupabase = async () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if(error) alert(error.message);
+            else {
+                document.getElementById('auth-step-2').classList.add('hidden');
+                document.getElementById('admin-panel').classList.remove('hidden');
+                loadProducts();
+            }
+        }
+
+        async function loadProducts() {
+            const { data } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+            const list = document.getElementById('admin-product-list');
+            list.innerHTML = data.map(p => `
+                <div class="flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5 mb-3">
+                    <div class="flex items-center gap-4">
+                        <img src="${p.image_url}" class="w-12 h-12 rounded-lg object-cover">
+                        <div>
+                            <p class="font-bold text-sm">${p.title} ${p.is_pack ? '<span class="text-[8px] bg-white text-black px-1 rounded">PACK</span>' : ''}</p>
+                            <p class="text-[10px] opacity-50">$${p.price} | Keywords: ${p.keywords || 'none'}</p>
+                        </div>
+                    </div>
+                    <button onclick="deleteProduct('${p.id}')" class="text-red-500 text-xs font-bold px-4">Delete</button>
+                </div>
+            `).join('');
+        }
+
+        window.deleteProduct = async (id) => {
+            if(!confirm('Delete this product?')) return;
+            await supabase.from('products').delete().eq('id', id);
+            loadProducts();
+        }
+
+        document.getElementById('add-product-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const product = Object.fromEntries(formData.entries());
+            
+            product.on_sale = formData.get('on_sale') === 'on';
+            product.is_pack = formData.get('is_pack') === 'on';
+            
+            // Converter galeria de texto para array
+            const galleryStr = formData.get('gallery_images');
+            product.gallery_images = galleryStr ? galleryStr.split(',').map(s => s.trim()) : [];
+
+            const { error } = await supabase.from('products').insert([product]);
+            if(error) alert(error.message);
+            else { e.target.reset(); loadProducts(); }
+        });
+    </script>
+    <style>
+        body { background: #050505; color: white; font-family: sans-serif; }
+        input, select, textarea { background: #1A1A1A; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px 20px; font-size: 13px; outline: none; width: 100%; }
+        input:focus { border-color: white; }
+        label { font-size: 10px; font-weight: bold; text-transform: uppercase; opacity: 0.5; margin-left: 10px; }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+    <div id="auth-step-1" class="max-w-md mx-auto mt-20 bg-[#1A1A1A] p-8 rounded-[2rem] border border-white/10 text-center">
+        <h1 class="text-2xl font-bold mb-6">Abdel Admin</h1>
+        <input type="password" id="master-key" placeholder="Master Key" class="mb-4">
+        <button onclick="checkMasterKey()" class="w-full bg-white text-black font-bold py-4 rounded-full">Continue</button>
+    </div>
+
+    <div id="auth-step-2" class="hidden max-w-md mx-auto mt-20 bg-[#1A1A1A] p-8 rounded-[2rem] border border-white/10 text-center">
+        <h1 class="text-2xl font-bold mb-6">Supabase Login</h1>
+        <input type="email" id="email" placeholder="Email" class="mb-4">
+        <input type="password" id="password" placeholder="Password" class="mb-4">
+        <button onclick="loginSupabase()" class="w-full bg-white text-black font-bold py-4 rounded-full">Login</button>
+    </div>
+
+    <div id="admin-panel" class="hidden max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold mb-12">Store Management</h1>
+        <div class="grid md:grid-cols-3 gap-8">
+            <div class="bg-[#1A1A1A] p-8 rounded-[2rem] border border-white/10 h-fit">
+                <h2 class="text-xl font-bold mb-6">Add Product</h2>
+                <form id="add-product-form" class="space-y-4">
+                    <div><label>Title (EN)</label><input type="text" name="title" required></div>
+                    <div><label>Title (PT)</label><input type="text" name="title_pt" required></div>
+                    <div><label>Main Image URL</label><input type="text" name="image_url" required></div>
+                    <div><label>Price ($)</label><input type="number" step="0.01" name="price" required></div>
+                    
+                    <div class="p-4 bg-black/20 rounded-2xl space-y-4">
+                        <label class="flex items-center gap-2 opacity-100"><input type="checkbox" name="on_sale" class="w-4"> Promotion Active</label>
+                        <div><label>Discount Price ($)</label><input type="number" step="0.01" name="discount_price"></div>
+                        <div><label>Start Date</label><input type="datetime-local" name="promo_start"></div>
+                        <div><label>End Date</label><input type="datetime-local" name="promo_end"></div>
+                    </div>
+
+                    <div class="p-4 bg-black/20 rounded-2xl space-y-4">
+                        <label class="flex items-center gap-2 opacity-100"><input type="checkbox" name="is_pack" class="w-4"> Is a Pack?</label>
+                        <div><label>Gallery (URLs separated by comma)</label><textarea name="gallery_images" rows="3"></textarea></div>
+                    </div>
+
+                    <div><label>Keywords (for search)</label><input type="text" name="keywords" placeholder="burger, flyer, pack..."></div>
+                    
+                    <button type="submit" class="w-full bg-white text-black font-bold py-4 rounded-full mt-4">Save Product</button>
+                </form>
+            </div>
+
+            <div class="md:col-span-2 bg-[#1A1A1A] p-8 rounded-[2rem] border border-white/10">
+                <h2 class="text-xl font-bold mb-6">Live Products</h2>
+                <div id="admin-product-list"></div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
